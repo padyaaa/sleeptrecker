@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Трекер Сна</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0d1321;
+    color: #e6e9ef;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+  }
+  .app {
+    width: 100%;
+    max-width: 420px;
+  }
+  h1 {
+    font-size: 22px;
+    text-align: center;
+    margin: 0 0 18px;
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 16px;
+    background: #1a2236;
+    padding: 4px;
+    border-radius: 12px;
+  }
+  .tab {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #8b94a7;
+    padding: 9px 0;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab.active {
+    background: #232c44;
+    color: #e6e9ef;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .month {
+    font-size: 18px;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+  .yearLabel {
+    font-size: 26px;
+    font-weight: 700;
+  }
+  .nav button {
+    background: #232c44;
+    border: none;
+    color: #e6e9ef;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .nav button:active { background: #2e3957; }
+
+  .weekdays, .grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+  .weekdays div {
+    text-align: center;
+    font-size: 12px;
+    color: #8b94a7;
+    padding: 4px 0;
+  }
+  .day {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    background: #1a2236;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform .08s;
+    border: 2px solid transparent;
+  }
+  .day:active { transform: scale(0.92); }
+  .day.empty { background: transparent; cursor: default; }
+  .day.today { border-color: #4a5a7e; }
+
+  /* зоны сна: 5 уровней */
+  .day.l5, .ycell.l5 { background: #ef4444; color: #2a0606; font-weight: 700; }
+  .day.l6, .ycell.l6 { background: #f97316; color: #2a1206; font-weight: 700; }
+  .day.l7, .ycell.l7 { background: #eab308; color: #2a2006; font-weight: 700; }
+  .day.l8, .ycell.l8 { background: #22c55e; color: #06210f; font-weight: 700; }
+  .day.l9, .ycell.l9 { background: #4ade80; color: #052e12; font-weight: 700; }
+
+  /* мелкая подпись часов на клетке */
+  .day { position: relative; }
+  .day .hrs {
+    position: absolute;
+    font-size: 9px;
+    bottom: 3px;
+    opacity: .85;
+  }
+
+  .statLine {
+    text-align: center;
+    font-size: 14px;
+    color: #8b94a7;
+    margin-top: 12px;
+  }
+  .statLine b { color: #e6e9ef; font-size: 16px; }
+
+  /* ===== Годовой вид ===== */
+  .yearStats {
+    text-align: right;
+    font-size: 14px;
+    color: #8b94a7;
+    margin: -6px 0 12px;
+    line-height: 1.5;
+  }
+  .yearStats b { color: #e6e9ef; font-size: 17px; }
+
+  .yearGrid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3px;
+  }
+  .monthCol { display: flex; flex-direction: column; gap: 3px; }
+  .monthCol .mlabel {
+    text-align: center;
+    font-size: 9px;
+    color: #8b94a7;
+    margin-bottom: 3px;
+    white-space: nowrap;
+  }
+  .ycell {
+    height: 9px;
+    width: 100%;
+    border-radius: 2px;
+    background: #1a2236;
+    cursor: pointer;
+  }
+  .ycell.today { outline: 1px solid #8b94a7; }
+  .ycell.future { opacity: .35; }
+
+  .legend {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 20px;
+    font-size: 13px;
+    color: #b6becd;
+    flex-wrap: wrap;
+  }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    display: inline-block;
+  }
+  .dot.l5 { background: #ef4444; }
+  .dot.l6 { background: #f97316; }
+  .dot.l7 { background: #eab308; }
+  .dot.l8 { background: #22c55e; }
+  .dot.l9 { background: #4ade80; }
+  .dot.gray { background: #1a2236; border: 2px solid #4a5a7e; }
+  .hint {
+    text-align: center;
+    font-size: 12px;
+    color: #6b7488;
+    margin-top: 14px;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>😴 Трекер Сна</h1>
+
+  <div class="tabs">
+    <button class="tab active" id="tabMonth">Месяц</button>
+    <button class="tab" id="tabYear">Год</button>
+  </div>
+
+  <!-- ===== Вид месяца ===== -->
+  <div id="monthView">
+    <div class="header">
+      <div class="month" id="monthLabel"></div>
+      <div class="nav">
+        <button id="prev">‹</button>
+        <button id="next">›</button>
+      </div>
+    </div>
+
+    <div class="weekdays">
+      <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="statLine" id="monthStats"></div>
+  </div>
+
+  <!-- ===== Годовой вид ===== -->
+  <div id="yearView" style="display:none">
+    <div class="header">
+      <div class="yearLabel" id="yearLabel"></div>
+      <div class="nav">
+        <button id="prevYear">‹</button>
+        <button id="nextYear">›</button>
+      </div>
+    </div>
+
+    <div class="yearStats" id="yearStats"></div>
+    <div class="yearGrid" id="yearGrid"></div>
+  </div>
+
+  <div class="legend">
+    <span><i class="dot l5"></i> &lt;6 ч</span>
+    <span><i class="dot l6"></i> 6 ч</span>
+    <span><i class="dot l7"></i> 7 ч</span>
+    <span><i class="dot l8"></i> 8 ч</span>
+    <span><i class="dot l9"></i> 9+ ч</span>
+    <span><i class="dot gray"></i> —</span>
+  </div>
+
+  <div class="hint" id="hint">Клик по дню — вводишь часы (можно 7.5).<br>Пустой ввод — сбросить отметку.</div>
+</div>
+
+<script>
+  const KEY = "sleepTracker.v1";
+  // храним: { "2026-01-15": 7.5 } — точные часы сна
+  let data = JSON.parse(localStorage.getItem(KEY) || "{}");
+
+  let mode = "month";
+  let view = new Date();
+  view.setDate(1);
+  let yearShown = new Date().getFullYear();
+
+  const grid = document.getElementById("grid");
+  const monthLabel = document.getElementById("monthLabel");
+  const yearGrid = document.getElementById("yearGrid");
+  const yearLabel = document.getElementById("yearLabel");
+  const yearStats = document.getElementById("yearStats");
+
+  const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь",
+                  "Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+  const MONTHS_SHORT = ["Янв","Фев","Мар","Апр","Май","Июн",
+                        "Июл","Авг","Сен","Окт","Ноя","Дек"];
+
+  function iso(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function todayISO() { return iso(new Date()); }
+
+  // уровень цвета по часам: 5 зон
+  function level(h) {
+    if (h < 6) return 5;   // красный
+    if (h < 7) return 6;   // оранжевый (6–6.99)
+    if (h < 8) return 7;   // жёлтый (7–7.99)
+    if (h < 9) return 8;   // зелёный (8–8.99)
+    return 9;              // ярко-зелёный (9+)
+  }
+
+  function inputHours(key) {
+    const cur = data[key];
+    const raw = prompt(
+      "Сколько часов спал? (например 7.5)" + (cur ? "\nСейчас: " + cur + " ч" : ""),
+      cur ? cur : ""
+    );
+    if (raw === null) return;              // отмена — ничего не менять
+    const s = raw.trim().replace(",", ".");
+    if (s === "") {                        // пусто — сброс отметки
+      delete data[key];
+    } else {
+      const h = parseFloat(s);
+      if (isNaN(h) || h <= 0 || h > 24) {
+        alert("Введи число от 0 до 24");
+        return;
+      }
+      data[key] = Math.round(h * 10) / 10;
+    }
+    localStorage.setItem(KEY, JSON.stringify(data));
+    render();
+  }
+
+  function avgFor(prefix) {
+    let sum = 0, n = 0;
+    for (const k in data) {
+      if (!k.startsWith(prefix)) continue;
+      sum += data[k];
+      n++;
+    }
+    return n ? { avg: sum / n, n: n } : null;
+  }
+
+  /* ---------- Месячный вид ---------- */
+  function renderMonth() {
+    monthLabel.textContent = MONTHS[view.getMonth()] + " " + view.getFullYear();
+    grid.innerHTML = "";
+
+    const year = view.getFullYear();
+    const month = view.getMonth();
+
+    const firstDay = new Date(year, month, 1);
+    let offset = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    for (let i = 0; i < offset; i++) {
+      const e = document.createElement("div");
+      e.className = "day empty";
+      grid.appendChild(e);
+    }
+
+    const tISO = todayISO();
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = iso(new Date(year, month, d));
+      const el = document.createElement("div");
+      el.className = "day";
+      el.textContent = d;
+
+      const val = data[key];
+      if (val) {
+        el.classList.add("l" + level(val));
+        const tag = document.createElement("span");
+        tag.className = "hrs";
+        tag.textContent = val + "ч";
+        el.appendChild(tag);
+      }
+      if (key === tISO) el.classList.add("today");
+
+      el.addEventListener("click", () => inputHours(key));
+      grid.appendChild(el);
+    }
+
+    const prefix = year + "-" + String(month + 1).padStart(2, "0") + "-";
+    const r = avgFor(prefix);
+    const ms = document.getElementById("monthStats");
+    if (r) {
+      ms.innerHTML = "Отмечено дней: <b>" + r.n + "</b> · Средний сон: <b>" +
+        r.avg.toFixed(1) + " ч</b>";
+    } else {
+      ms.innerHTML = "Нет отметок за этот месяц";
+    }
+  }
+
+  /* ---------- Годовой вид ---------- */
+  function renderYear() {
+    yearLabel.textContent = yearShown;
+    yearGrid.innerHTML = "";
+
+    const tISO = todayISO();
+    const tYear = new Date().getFullYear();
+
+    const r = avgFor(yearShown + "-");
+    if (r) {
+      const counts = { 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 };
+      for (const k in data) {
+        if (!k.startsWith(yearShown + "-")) continue;
+        counts[level(data[k])]++;
+      }
+      yearStats.innerHTML =
+        "<b>" + r.avg.toFixed(1) + " ч</b> средний сон · <b>" + r.n + "</b> ночей<br>" +
+        counts[5] + " &lt;6ч · " + counts[6] + " 6ч · " + counts[7] + " 7ч · " +
+        counts[8] + " 8ч · " + counts[9] + " 9ч+";
+    } else {
+      yearStats.innerHTML = "Нет отметок за " + yearShown + " год";
+    }
+
+    for (let m = 0; m < 12; m++) {
+      const col = document.createElement("div");
+      col.className = "monthCol";
+
+      const label = document.createElement("div");
+      label.className = "mlabel";
+      label.textContent = MONTHS_SHORT[m];
+      col.appendChild(label);
+
+      const daysInMonth = new Date(yearShown, m + 1, 0).getDate();
+
+      for (let d = 1; d <= 31; d++) {
+        const cell = document.createElement("div");
+        cell.className = "ycell";
+
+        if (d <= daysInMonth) {
+          const key = iso(new Date(yearShown, m, d));
+          const val = data[key];
+          if (val) cell.classList.add("l" + level(val));
+          if (key === tISO) cell.classList.add("today");
+          if (key > tISO && yearShown === tYear) cell.classList.add("future");
+
+          cell.addEventListener("click", () => inputHours(key));
+        } else {
+          cell.style.visibility = "hidden";
+        }
+
+        col.appendChild(cell);
+      }
+
+      yearGrid.appendChild(col);
+    }
+  }
+
+  /* ---------- Управление ---------- */
+  function render() {
+    if (mode === "month") renderMonth();
+    else renderYear();
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById("tabMonth").classList.toggle("active", m === "month");
+    document.getElementById("tabYear").classList.toggle("active", m === "year");
+    document.getElementById("monthView").style.display = m === "month" ? "" : "none";
+    document.getElementById("yearView").style.display = m === "year" ? "" : "none";
+    render();
+  }
+
+  document.getElementById("tabMonth").addEventListener("click", () => setMode("month"));
+  document.getElementById("tabYear").addEventListener("click", () => setMode("year"));
+
+  document.getElementById("prev").addEventListener("click", () => {
+    view.setMonth(view.getMonth() - 1);
+    renderMonth();
+  });
+  document.getElementById("next").addEventListener("click", () => {
+    view.setMonth(view.getMonth() + 1);
+    renderMonth();
+  });
+  document.getElementById("prevYear").addEventListener("click", () => {
+    yearShown--;
+    renderYear();
+  });
+  document.getElementById("nextYear").addEventListener("click", () => {
+    yearShown++;
+    renderYear();
+  });
+
+  render();
+</script>
+</body>
+</html>
